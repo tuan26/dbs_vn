@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SALES
+}
+
+enum CustomerStatus {
+  NEW
+  NURTURING
+  POTENTIAL
+  CONVERTED
+}
+
+enum ConversationStatus {
+  OPEN
+  CLOSED
+  HUMAN_TAKEOVER
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  SYSTEM
+  PROPERTY_CARD
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  SOLD
+  INACTIVE
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  role      Role     @default(SALES)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  customers Customer[]
+}
+
+model Customer {
+  id          String         @id @default(uuid())
+  name        String
+  phone       String?        @unique
+  zaloId      String?        @unique
+  preferences Json?
+  notes       String?        @db.Text
+  status      CustomerStatus @default(NEW)
+  tags        Json?          
+  assignedTo  String?
+  user        User?          @relation(fields: [assignedTo], references: [id])
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  conversations Conversation[]
+}
+
+model Conversation {
+  id            String             @id @default(uuid())
+  customerId    String
+  customer      Customer           @relation(fields: [customerId], references: [id])
+  status        ConversationStatus @default(OPEN)
+  lastMessageAt DateTime           @default(now())
+  channel       String             @default("Zalo")
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  messages Message[]
+}
+
+model Message {
+  id             String           @id @default(uuid())
+  conversationId String
+  conversation   Conversation     @relation(fields: [conversationId], references: [id])
+  type           MessageType      @default(TEXT)
+  direction      MessageDirection
+  content        String           @db.Text
+  rawPayload     Json?
+  zaloMessageId  String?          @unique
+  createdAt      DateTime         @default(now())
+}
+
+model Property {
+  id          String         @id @default(uuid())
+  title       String
+  type        String
+  price       Decimal
+  area        Float
+  address     String
+  description String?        @db.Text
+  images      Json?          
+  status      PropertyStatus @default(AVAILABLE)
+  tags        Json?          
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  entity    String
+  entityId  String
+  action    String
+  userId    String?
+  createdAt DateTime @default(now())
+}
